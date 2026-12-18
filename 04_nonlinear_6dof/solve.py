@@ -45,12 +45,13 @@ AERO_X = 43.8 * 0.0254
 AERO_Y = 0.0
 AERO_Z = 58.7 * 0.0254
 
-# PDF tables. Matching positions in the two lists belong to the same row.
+# Reference tables. CLwing is baseline wing-body lift without elevator/rate increments.
+# Matching positions in the angle and coefficient lists belong to the same row.
 ALPHA = [-0.09, 0, 0.09, 0.10, 0.12, 0.14, 0.16, 0.17,
          0.19, 0.21, 0.24, 0.26, 0.28, 0.30, 0.32, 0.34, 0.36]
-CL_ATTACHED = [-0.22, 0.25, 0.73, 0.83, 0.92, 1.02, 1.08, 1.13,
+CLwing_attached = [-0.22, 0.25, 0.73, 0.83, 0.92, 1.02, 1.08, 1.13,
                1.19, 1.25, 1.35, 1.44, 1.47, 1.43, 1.38, 1.30, 1.15]
-CL_STALLED = [-0.22, 0.25, 0.73, 0.78, 0.79, 0.81, 0.82, 0.83,
+CLwing_stalled = [-0.22, 0.25, 0.73, 0.78, 0.79, 0.81, 0.82, 0.83,
               0.85, 0.86, 0.88, 0.90, 0.92, 0.95, 0.99, 1.05, 1.15]
 CD_ALPHA = [-0.0873, -0.0698, -0.0524, -0.0349, -0.0175, 0,
             0.0175, 0.0349, 0.0524, 0.0698, 0.0873, 0.1047, 0.1222,
@@ -133,15 +134,15 @@ def trim_balance(speed_kt, alpha, stalled):
     rz = CG_Z - AERO_Z
     base_cd = CD_ZERO + interpolate(alpha, CD_ALPHA, CD_WING)
     if stalled == 0:
-        base_cl = interpolate(alpha, ALPHA, CL_ATTACHED)
+        CLwing = interpolate(alpha, ALPHA, CLwing_attached)
     else:
-        base_cl = interpolate(alpha, ALPHA, CL_STALLED)
+        CLwing = interpolate(alpha, ALPHA, CLwing_stalled)
 
     # No propwash: balance the reference-point moment PLUS r cross F.
     # Divide the pitch equation by qS. Its units are then metres.
     drag_arm = rx*sin(alpha) - rz*cos(alpha)
     lift_arm = rx*cos(alpha) + rz*sin(alpha)
-    base_pitch = C*(CM_ZERO + CM_ALPHA*alpha) + drag_arm*base_cd + lift_arm*base_cl
+    base_pitch = C*(CM_ZERO + CM_ALPHA*alpha) + drag_arm*base_cd + lift_arm*CLwing
     elevator_pitch = C*CM_DE + lift_arm*CL_DE
     elevator_drag_pitch = drag_arm*CD_DE
 
@@ -172,7 +173,7 @@ def trim_balance(speed_kt, alpha, stalled):
     if full_thrust > 0:
         throttle = required_thrust / full_thrust
 
-    cl = base_cl + CL_DE*elevator
+    cl = CLwing + CL_DE*elevator
 
     # Balance vertical force: lift + thrust*sin(alpha) = weight.
     force_error = qS*cl + drag*tan(alpha) - MASS*G
@@ -253,10 +254,10 @@ def calculate_rates(u, v, w, p, q, r, roll, pitch, yaw, down,
 
     # LIFT AND DRAG. Add the alpha-rate term after solving its feedback below.
     if stalled == 0:
-        CL = interpolate(alpha, ALPHA, CL_ATTACHED)
+        CLwing = interpolate(alpha, ALPHA, CLwing_attached)
     else:
-        CL = interpolate(alpha, ALPHA, CL_STALLED)
-    CL = CL + CL_DE*elevator + CL_Q*q_hat
+        CLwing = interpolate(alpha, ALPHA, CLwing_stalled)
+    CL = CLwing + CL_DE*elevator + CL_Q*q_hat
     CD = CD_ZERO + interpolate(alpha, CD_ALPHA, CD_WING)
     CD = CD + CD_DE*abs(elevator) + CD_BETA*abs(beta)
 

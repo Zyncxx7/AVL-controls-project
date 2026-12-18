@@ -51,6 +51,10 @@ The coefficient tables, geometry and force/moment derivatives are transcribed
 from `reference/aerodynamics.pdf`. Source provenance is recorded in
 [reference/SOURCES.md](reference/SOURCES.md).
 
+`CLwing_attached` and `CLwing_stalled` contain the baseline wing-body lift
+tables. `CLwing` is the interpolated value; `CL` is the total coefficient after
+adding elevator, pitch-rate and alpha-rate contributions.
+
 The fixed reference CG is (41, 0, 36.5) inches, taken from the saved JSBSim
 `reference/c172p.xml` mass-balance block. This is the empty-aircraft reference
 CG. The retained comparison mass and inertias do not represent either the XML

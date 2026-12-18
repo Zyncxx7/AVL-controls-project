@@ -45,12 +45,12 @@ class NonlinearModelChecks(unittest.TestCase):
         # Independent transcription of the reference document, page 7.
         values = {
             'ALPHA_RAD': [-0.09, 0.0, 0.09, 0.1, 0.12, 0.14, 0.16, 0.17, 0.19, 0.21, 0.24, 0.26, 0.28, 0.3, 0.32, 0.34, 0.36],
-            'CL_ATTACHED': [-0.22, 0.25, 0.73, 0.83, 0.92, 1.02, 1.08, 1.13, 1.19, 1.25, 1.35, 1.44, 1.47, 1.43, 1.38, 1.3, 1.15],
-            'CL_STALLED': [-0.22, 0.25, 0.73, 0.78, 0.79, 0.81, 0.82, 0.83, 0.85, 0.86, 0.88, 0.9, 0.92, 0.95, 0.99, 1.05, 1.15],
+            'CLwing_attached': [-0.22, 0.25, 0.73, 0.83, 0.92, 1.02, 1.08, 1.13, 1.19, 1.25, 1.35, 1.44, 1.47, 1.43, 1.38, 1.3, 1.15],
+            'CLwing_stalled': [-0.22, 0.25, 0.73, 0.78, 0.79, 0.81, 0.82, 0.83, 0.85, 0.86, 0.88, 0.9, 0.92, 0.95, 0.99, 1.05, 1.15],
         }
         self.assertEqual(model.ALPHA, values['ALPHA_RAD'])
-        self.assertEqual(model.CL_ATTACHED, values['CL_ATTACHED'])
-        self.assertEqual(model.CL_STALLED, values['CL_STALLED'])
+        self.assertEqual(model.CLwing_attached, values['CLwing_attached'])
+        self.assertEqual(model.CLwing_stalled, values['CLwing_stalled'])
 
     def test_propeller_table_matches_original_exactly(self):
         source = ast.parse((ROOT/'01_simple_6dof/simple_c172_6dof.py').read_text())
