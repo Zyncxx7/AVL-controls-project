@@ -105,6 +105,19 @@ class NonlinearModelChecks(unittest.TestCase):
                     self.assertLess(max(abs(rate) for rate in rates[:9]), 1e-8)
                     self.assertLess(abs(rates[11]), 1e-10)
 
+    def test_climb_and_descent_trim_balance_body_axis_dynamics(self):
+        for gamma_deg in (-5, 5):
+            speed = 80*model.KNOT
+            alphas, elevators, throttles = model.find_trim(80, flight_path_deg=gamma_deg)
+            self.assertTrue(alphas)
+            for alpha, elevator, throttle in zip(alphas, elevators, throttles):
+                pitch = alpha + gamma_deg*model.DEG
+                rates = model.calculate_rates(
+                    speed*math.cos(alpha), 0, speed*math.sin(alpha),
+                    0, 0, 0, 0, pitch, 0, 0, throttle, elevator, 0, 0, 0)
+                self.assertLess(max(abs(rate) for rate in rates[:9]), 1e-8)
+                self.assertAlmostEqual(rates[11], -speed*math.sin(gamma_deg*model.DEG), delta=1e-10)
+
     def test_unavailable_and_overpowered_trims(self):
         self.assertEqual(model.find_trim(40), ([], [], []))
         alphas, elevators, throttles = model.find_trim(110)

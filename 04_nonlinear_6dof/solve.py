@@ -120,8 +120,14 @@ def stall_state(alpha, stalled):
     return stalled
 
 
-def trim_balance(speed_kt, alpha, stalled):
-    """At one trial alpha, calculate elevator, throttle and force error."""
+def trim_balance(speed_kt, alpha, stalled, flight_path_deg=0.0):
+    """Steady straight-flight balance; positive flight-path angle is a climb.
+
+    Zero bank, sideslip and angular rates. The default comparison is level.
+    """
+    if not isfinite(flight_path_deg) or abs(flight_path_deg) >= 90:
+        raise ValueError("Flight-path angle must be finite and between -90 and 90 degrees.")
+    pitch = alpha + flight_path_deg*DEG
     if not isfinite(speed_kt) or speed_kt <= 0:
         raise ValueError("Airspeed must be finite and positive.")
     speed = speed_kt * KNOT
@@ -165,26 +171,32 @@ def trim_balance(speed_kt, alpha, stalled):
     if elevator is None:
         raise ValueError("No unique elevator moment balance exists at this trial alpha.")
 
-    # Balance forward force: thrust*cos(alpha) = drag.
+    # Aerodynamic forces in body axes, for zero sideslip.
     cd = base_cd + CD_DE*abs(elevator)
-    drag = qS * cd
-    required_thrust = drag / cos(alpha)
+    cl = CLwing + CL_DE*elevator
+    drag = qS*cd
+    lift = qS*cl
+    Fx_aero = -drag*cos(alpha) + lift*sin(alpha)
+    Fz_aero = -drag*sin(alpha) - lift*cos(alpha)
+
+    # Steady body-x balance: T + Fx_aero - weight*sin(pitch) = 0.
+    required_thrust = MASS*G*sin(pitch) - Fx_aero
     full_thrust = thrust(1.0, speed, rho)
     throttle = float("inf")
     if full_thrust > 0:
         throttle = required_thrust / full_thrust
 
-    cl = CLwing + CL_DE*elevator
-
-    # Balance vertical force: lift + thrust*sin(alpha) = weight.
-    force_error = qS*cl + drag*tan(alpha) - MASS*G
+    # Steady body-z balance: Fz_aero + weight*cos(pitch) = 0.
+    # Negate the residual so positive error still means excess upward force.
+    force_error = -(Fz_aero + MASS*G*cos(pitch))
     return force_error, elevator/DEG, throttle
 
 
-def find_trim(speed_kt, stalled=0):
+def find_trim(speed_kt, stalled=0, flight_path_deg=0.0):
     """Try alpha intervals, then halve intervals containing zero force error.
 
     Return three plain lists: alpha, elevator and throttle for every root.
+    flight_path_deg specifies the steady climb/descent angle (default: level).
     A throttle above 1 means that root cannot be flown with this engine.
     """
     if not isfinite(TRIM_ALPHA_TOL) or TRIM_ALPHA_TOL <= 0:
@@ -203,8 +215,8 @@ def find_trim(speed_kt, stalled=0):
     for i in range(len(trial_alphas) - 1):
         lower = trial_alphas[i]
         upper = trial_alphas[i + 1]
-        lower_error, _, _ = trim_balance(speed_kt, lower, stalled)
-        upper_error, _, _ = trim_balance(speed_kt, upper, stalled)
+        lower_error, _, _ = trim_balance(speed_kt, lower, stalled, flight_path_deg)
+        upper_error, _, _ = trim_balance(speed_kt, upper, stalled, flight_path_deg)
         if lower_error*upper_error > 0:
             continue
         if abs(lower_error) < 1e-8:
@@ -216,7 +228,7 @@ def find_trim(speed_kt, stalled=0):
                 alpha = (lower + upper) / 2
                 if alpha == lower or alpha == upper:
                     raise RuntimeError("Trim tolerance is below floating-point resolution.")
-                error, _, _ = trim_balance(speed_kt, alpha, stalled)
+                error, _, _ = trim_balance(speed_kt, alpha, stalled, flight_path_deg)
                 if error == 0:
                     lower = upper = alpha
                     break
@@ -230,7 +242,7 @@ def find_trim(speed_kt, stalled=0):
             continue
         if stall_state(alpha, stalled) != stalled:
             continue
-        error, elevator, throttle = trim_balance(speed_kt, alpha, stalled)
+        error, elevator, throttle = trim_balance(speed_kt, alpha, stalled, flight_path_deg)
         trim_alphas.append(alpha)
         trim_elevators.append(elevator)
         trim_throttles.append(throttle)

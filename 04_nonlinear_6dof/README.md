@@ -19,7 +19,8 @@ The `--no-plots` option produces numerical results without loading Matplotlib.
 
 Aircraft settings, coefficient tables and derivatives are defined at the top
 of `solve.py`. `trim_balance()` balances pitch moment and forward force at a
-trial alpha. `find_trim()` searches for vertical-force balance using a scan of
+trial alpha, including the body-x gravity component. `find_trim()` searches
+for body-z force balance using a scan of
 901 points augmented by table breakpoints, followed by bisection until the
 bracket width is at most `TRIM_ALPHA_TOL = 1e-12` radians. This bounds the
 midpoint angular error by half that width. An exact zero ends the search
@@ -47,6 +48,14 @@ right and down. Angles are radians internally; control inputs are degrees.
 | Initial position and heading | Zero in local North-East-Down coordinates |
 
 Each comparison model starts at its own trim and uses the same pulse and timestep.
+The report retains the level-flight comparison condition. The trim functions
+also accept `flight_path_deg`, positive for a steady climb and negative for a
+descent, for example `find_trim(80, flight_path_deg=5)`. For this straight,
+zero-bank/sideslip condition, pitch equals alpha plus the flight-path angle.
+Body-axis trim solves `T + Fx_aero - MASS*G*sin(pitch) = 0` and
+`Fz_aero + MASS*G*cos(pitch) = 0`, together with pitching-moment balance.
+Banked/turning trim requires additional lateral and rotational conditions and
+is outside this trim solver's scope.
 
 ## Aerodynamic data and CG
 
