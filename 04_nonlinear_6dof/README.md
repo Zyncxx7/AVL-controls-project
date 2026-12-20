@@ -20,7 +20,10 @@ The `--no-plots` option produces numerical results without loading Matplotlib.
 Aircraft settings, coefficient tables and derivatives are defined at the top
 of `solve.py`. `trim_balance()` balances pitch moment and forward force at a
 trial alpha. `find_trim()` searches for vertical-force balance using a scan of
-901 points augmented by table breakpoints, followed by 50 bisection iterations.
+901 points augmented by table breakpoints, followed by bisection until the
+bracket width is at most `TRIM_ALPHA_TOL = 1e-12` radians. This bounds the
+midpoint angular error by half that width. An exact zero ends the search
+immediately; a floating-point stagnation guard reports unattainable tolerances.
 All bracketed roots within the source table range are retained. A root requires
 throttle between zero and one to be classified as feasible; this classification
 does not establish stability or check elevator travel limits.
@@ -104,8 +107,8 @@ AVL-stage coordinates use their own datum and are separate from this model.
   endpoint. No numerical post-stall roll-damping replacement is supplied, so
   the attached-flow damping value remains. Spin behaviour is not established.
 - The trim scan identifies bracketed roots; tangent or closely spaced roots
-  can be missed. Root tolerances are 1e-8 N for endpoint balance and 1e-7 rad
-  for deduplication. No stability classification is performed.
+  can be missed. The bracket-width tolerance is 1e-12 rad. Additional
+  tolerances are 1e-8 N for endpoint balance and 1e-7 rad for deduplication. No stability classification is performed.
 - Euler-angle integration stops below 1 m/s, at nonpositive forward velocity,
   or when `abs(cos(pitch)) < 0.1`. Fixed timesteps must divide the pulse edges
   and duration. Timestep convergence checks numerical accuracy, not aerodynamic

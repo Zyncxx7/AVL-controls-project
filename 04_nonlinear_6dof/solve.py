@@ -28,6 +28,7 @@ ELEVATOR_PULSE_DEG = -1.0
 PULSE_START = 2.0
 PULSE_END = 3.0
 SPEEDS_KT = range(40, 126)
+TRIM_ALPHA_TOL = 1e-12  # radians; stop when the root interval is this narrow.
 PROP_DIAMETER = 75.0 * 0.0254
 PROP_RPM = 2400.0
 
@@ -186,6 +187,8 @@ def find_trim(speed_kt, stalled=0):
     Return three plain lists: alpha, elevator and throttle for every root.
     A throttle above 1 means that root cannot be flown with this engine.
     """
+    if not isfinite(TRIM_ALPHA_TOL) or TRIM_ALPHA_TOL <= 0:
+        raise ValueError("TRIM_ALPHA_TOL must be finite and positive.")
     trial_alphas = []
     for i in range(901):
         trial_alphas.append(ALPHA[0] + i*(ALPHA[-1] - ALPHA[0])/900)
@@ -209,9 +212,14 @@ def find_trim(speed_kt, stalled=0):
         elif abs(upper_error) < 1e-8:
             alpha = upper
         else:
-            for j in range(50):
+            while upper - lower > TRIM_ALPHA_TOL:
                 alpha = (lower + upper) / 2
+                if alpha == lower or alpha == upper:
+                    raise RuntimeError("Trim tolerance is below floating-point resolution.")
                 error, _, _ = trim_balance(speed_kt, alpha, stalled)
+                if error == 0:
+                    lower = upper = alpha
+                    break
                 if lower_error*error <= 0:
                     upper = alpha
                 else:
