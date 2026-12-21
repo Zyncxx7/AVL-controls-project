@@ -9,3 +9,9 @@ output/releases/
 output/verification/airfoil/
 output/verification/cessna/
 tmp/
+
+# LaTeX build files and downloadable source bundle
+output/pdf/*.log
+output/pdf/*.aux
+output/pdf/*.out
+output/pdf/*_latex_source.zip

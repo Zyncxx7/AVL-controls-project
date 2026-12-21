@@ -1,0 +1,359 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=23mm]{geometry}
+\usepackage{amsmath,amssymb,graphicx,booktabs,array}
+\usepackage[colorlinks=true,linkcolor=blue,urlcolor=blue]{hyperref}
+\usepackage{microtype}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\allowdisplaybreaks
+\emergencystretch=2em
+\title{Steady-Spin Equilibrium\\\large Equations, Control Inputs and Numerical Solution}
+\author{AVL controls project}
+\date{}
+\begin{document}
+\maketitle
+\begin{abstract}
+A steady spin is formulated as a local rotating equilibrium of the nonlinear
+six-degree-of-freedom aircraft equations. The aircraft descends and changes
+heading while its body velocities, body angular rates, bank and pitch remain
+constant. Six nonlinear acceleration equations are solved simultaneously.
+The primary formulation calculates elevator, aileron and rudder deflections;
+a specified bank angle supplies the additional condition required to make that
+problem determined. Every condition imposed by the solver is stated below.
+The implementation searches the existing aerodynamic model; it does not
+establish the accuracy of its post-stall spin predictions.
+\end{abstract}
+\section{What is specified and what is solved?}
+The primary study inputs are airspeed $V$, heading rate $\Omega$, throttle $\tau$,
+local altitude $h_0$, and bank $\phi_0$. Aileron is \emph{not} a known input in
+this formulation. The six unknowns, in radians, are
+\begin{equation}\label{eq:unknowns}
+\mathbf{x}=(\alpha,\beta,\theta,\delta_e,\delta_a,\delta_r)^T,
+\qquad \phi=\phi_0.
+\end{equation}
+Here $\theta$ is pitch, $\delta_e$ elevator, $\delta_a$ aileron and $\delta_r$
+rudder. Fixing $V,\Omega,\tau,h_0$ alone leaves seven unknowns: the six in
+\eqref{eq:unknowns} plus bank. Six equilibrium equations cannot select a unique
+solution without another independent condition. Specifying bank is one
+explicit choice, not a universal property of spins. Other formulations may
+replace it with a different justified condition.
+
+The implemented script uses the fixed-bank formulation above. Its five study
+inputs are named settings at the top of the file, initially left unspecified.
+There is one numerical starting guess and one solver call. Alternative choices
+of a fixed condition are possible, but are not implemented in this first version.
+
+\section{Coordinates and the steady-spin conditions}
+Body axes are $x$ forward, $y$ right and $z$ down. Local Earth coordinates are
+north, east and down. Euler angles are bank $\phi$, pitch $\theta$ and heading
+$\psi$, with the standard roll--pitch--heading convention. The model uses
+body-reference angle of attack, not an isolated wing-chord angle. The JSBSim
+C172P lift table uses \texttt{aero/alpha-rad}; wing incidence is a separate
+geometric parameter \cite{jsb,xml}.
+
+For still air, resolve the velocity into body axes:
+\begin{align}
+u&=V\cos\alpha\cos\beta,\label{eq:u}\\
+v&=V\sin\beta,\\
+w&=V\sin\alpha\cos\beta.
+\end{align}
+Sideslip is the angle out of the body $x$--$z$ plane; alpha is measured within
+that plane. First projecting into the plane gives $V\cos\beta$, then projecting
+onto body $x$ gives \eqref{eq:u}.
+
+The ideal local steady-spin conditions are
+\begin{align}
+\dot u=\dot v=\dot w&=0,&\dot p=\dot q=\dot r&=0,\label{eq:steady}\\
+\dot\phi=\dot\theta&=0,&\dot\psi&=\Omega\ne0,\qquad\dot h<0.
+\end{align}
+Position and heading need not be constant. A rotating body frame can have
+constant velocity components even though the aircraft has inertial
+acceleration. The density is frozen at $h_0$ for this equilibrium calculation.
+A descending aircraft in an atmosphere that varies with altitude is only
+approximately steady \cite{nasa}.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.78\linewidth]{spin_theory_figures/helix.png}
+\caption{A schematic descending helix. This is a geometry illustration, not a
+computed trajectory. Heading and altitude change during local equilibrium.}
+\end{figure}
+
+\section{Euler rates and body angular rates}
+Body angular velocity relative to the inertial frame, expressed in body axes,
+is $\boldsymbol\omega_B=(p,q,r)^T$. It is not rotation relative to the aircraft's
+own attached frame. Its relation to Euler-angle rates is
+\begin{equation}\label{eq:rate-matrix}
+\begin{bmatrix}p\\q\\r\end{bmatrix}=
+\begin{bmatrix}
+1&0&-\sin\theta\\
+0&\cos\phi&\sin\phi\cos\theta\\
+0&-\sin\phi&\cos\phi\cos\theta
+\end{bmatrix}
+\begin{bmatrix}\dot\phi\\\dot\theta\\\dot\psi\end{bmatrix}.
+\end{equation}
+Substituting constant bank and pitch and $\dot\psi=\Omega$ gives
+\begin{align}
+p&=-\Omega\sin\theta,\label{eq:p}\\
+q&=\Omega\sin\phi\cos\theta,\\
+r&=\Omega\cos\phi\cos\theta.\label{eq:r}
+\end{align}
+These relations are imposed exactly when a trial solution is constructed.
+There is no extra constraint $p=q=0$. The inverse relations, used for checking
+and time integration, are
+\begin{align}
+\dot\phi&=p+(q\sin\phi+r\cos\phi)\tan\theta,\\
+\dot\theta&=q\cos\phi-r\sin\phi,\\
+\dot\psi&=\frac{q\sin\phi+r\cos\phi}{\cos\theta}.
+\end{align}
+Euler coordinates are singular at $\cos\theta=0$. The implementation remains
+strictly inside the existing guard $|\cos\theta|\geq0.1$.
+
+\section{Aerodynamic and propulsive loads}
+This section lists the equations evaluated at each solver trial. The
+coefficient tables and their numerical values remain in \texttt{solve.py}.
+All angular inputs below are radians. Let $S,b,c$ be reference area, span and
+chord; $D_p$ is propeller diameter and $n$ is revolutions per second.
+\begin{align}
+\rho_0&=1.225\exp\left[-\frac{\max(h_0,0)}{8500}\right],&
+\bar q&=\tfrac12\rho_0 V^2,\\
+\hat p&=\frac{pb}{2V},&\hat q&=\frac{qc}{2V},&
+\hat r&=\frac{rb}{2V},&\widehat{\dot\alpha}&=\frac{\dot\alpha c}{2V},\\
+J&=\frac{V}{nD_p},&T&=\tau C_T(J)\rho_0 n^2D_p^4.
+\end{align}
+$C_T$ is the retained fixed-RPM propeller lookup. Outside its advance-ratio
+range, the existing model returns zero thrust; that condition is flagged.
+This is not an engine power/RPM matching model.
+
+\subsection{The six aerodynamic coefficients}
+The search uses the stalled lift-memory branch. The baseline lift is written
+$C_{L,\mathrm{wing}}$ in the implementation; this name denotes the source's
+wing-body baseline, not a standalone two-dimensional airfoil model.
+\begin{align}
+C_L={}&C_{L,\mathrm{wing}}(\alpha,1)+0.43\delta_e
+       +3.9\hat q+1.7\widehat{\dot\alpha},\label{eq:CL}\\
+C_D={}&0.027+C_{D,\mathrm{wing}}(\alpha)
+       +0.06|\delta_e|+0.17|\beta|,\\
+C_Y={}&C_{Y\beta}(\beta)+0.187\delta_r
+       +C_{Yp}(\alpha)\hat p+C_{Yr}(\alpha)\hat r,\\
+C_\ell={}&C_{\ell\beta}(\beta)-0.484\hat p
+       +C_{\ell r}(\alpha)\hat r+0.229\delta_a+0.0147\delta_r,\\
+C_m={}&0.1-1.8\alpha-12.4\hat q-7.27\widehat{\dot\alpha}
+       -1.122\delta_e,\\
+C_n={}&C_{n\beta}(\beta)-0.0278\hat p-0.0937\hat r
+       -0.0053\delta_a-0.043\delta_r.
+\end{align}
+The beta functions are the three-point source tables. The alpha-dependent
+lateral rate derivatives are also tabulated. All lookups use linear
+interpolation and endpoint holding; different tables have different domains.
+The aileron coefficient uses the source's left-aileron convention. Zero flap,
+free-air ground-effect factors and disabled propwash/wake corrections are
+retained from the current benchmark. These are stated model choices, not
+properties derived by the spin solver.
+
+\subsection{Alpha-rate feedback away from equilibrium}
+Although $\dot\alpha=0$ at an exact equilibrium, it need not vanish at an
+intermediate solver trial. The existing force evaluator retains its algebraic
+alpha-rate feedback. First evaluate lift without the final term in
+\eqref{eq:CL}, transform the forces, and calculate provisional $\dot u_0$ and
+$\dot w_0$. Then
+\begin{align}
+V_{xz}&=\sqrt{u^2+w^2},&
+\dot\alpha_0&=\frac{u\dot w_0-w\dot u_0}{u^2+w^2},\\
+K&=\bar q S(1.7)\frac{c}{2V},&
+\dot\alpha&=\frac{\dot\alpha_0}{1+K/(mV_{xz})}.
+\end{align}
+Reevaluate the final lift and pitch moment with this alpha rate. This matches
+\texttt{calculate\_rates()}, so the optimizer and time simulation evaluate
+the same equations.
+
+\subsection{Transform forces to body axes}
+\begin{align}
+L&=\bar q SC_L,&D&=\bar q SC_D,&Y&=\bar q SC_Y.
+\end{align}
+Let $F_x,F_y,F_z$ include thrust but exclude gravity. The wind-to-body
+transformation is
+\begin{align}
+F_x={}&T-D\cos\alpha\cos\beta-Y\cos\alpha\sin\beta+L\sin\alpha,\\
+F_y={}&-D\sin\beta+Y\cos\beta,\\
+F_z={}&-D\sin\alpha\cos\beta-Y\sin\alpha\sin\beta-L\cos\alpha.
+\end{align}
+Thus side force and drag can both contribute to body-axis forces. These
+projections must not be replaced with level-flight balances during a spin.
+\begin{figure}[htbp]\centering
+\includegraphics[width=.8\linewidth]{spin_theory_figures/forces.png}
+\caption{A planar illustration of force directions. The spin calculation
+uses the full three-dimensional transformation above, not this special case.}
+\end{figure}
+
+\subsection{Transfer coefficient moments to the CG}
+Reference-point moments are
+\begin{equation}
+\boldsymbol M_{ref}=\bar q S(bC_\ell,\ cC_m,\ bC_n)^T.
+\end{equation}
+The current model applies
+\begin{equation}\label{eq:transfer}
+\boldsymbol M_{CG}=\boldsymbol M_{ref}
++\boldsymbol r_{CG\rightarrow ref}\times\boldsymbol F_{aero}.
+\end{equation}
+The arm and force must use the same body coordinates. Aerodynamic force here
+excludes thrust. A thrust-offset moment would be a separate contribution; the
+benchmark assumes thrust through the CG. Reference $C_m$ need not be zero at
+trim, and even the total CG moment need not vanish during steady rotation.
+
+\clearpage
+\section{Exactly six equations are solved}
+With the model's fixed diagonal inertia tensor, the residuals are
+\begin{align}
+R_u&=rv-qw+\frac{F_x}{m}-g\sin\theta=0,\label{eq:Ru}\\
+R_v&=pw-ru+\frac{F_y}{m}+g\sin\phi\cos\theta=0,\\
+R_w&=qu-pv+\frac{F_z}{m}+g\cos\phi\cos\theta=0,\\
+R_p&=\frac{\ell_{CG}-(I_{zz}-I_{yy})qr}{I_{xx}}=0,\\
+R_q&=\frac{M_{CG}-(I_{xx}-I_{zz})pr}{I_{yy}}=0,\\
+R_r&=\frac{N_{CG}-(I_{yy}-I_{xx})pq}{I_{zz}}=0.\label{eq:Rr}
+\end{align}
+The first three equations enforce constant body velocity components, including
+gravity and rotating-frame coupling. The last three enforce constant body
+angular rates, including inertial coupling. Together they define
+$\boldsymbol R(\boldsymbol x)=\boldsymbol0$.
+
+The first six outputs of the existing force evaluator are the residuals.
+The implementation calls \texttt{calculate\_rates()} rather than maintaining
+a separate force/moment model. The kinematic constraints have already been enforced
+by \eqref{eq:p}--\eqref{eq:r}. Heading and position derivatives are therefore
+\emph{not} additional zero residuals.
+
+In particular,
+\begin{equation}
+\dot q=0\quad\Longrightarrow\quad M_{CG}=(I_{xx}-I_{zz})pr,
+\end{equation}
+not $M_{CG}=0$ in general. For a non-diagonal tensor the appropriate equation
+is $\boldsymbol I\dot{\boldsymbol\omega}+
+\boldsymbol\omega\times(\boldsymbol I\boldsymbol\omega)=\boldsymbol M_{CG}$.
+The current solver deliberately retains the benchmark diagonal inertias.
+
+\clearpage
+\section{Bounds and numerical procedure}
+The primary implementation is \texttt{04\_nonlinear\_6dof/spin\_trim.py}.
+It uses SciPy's bounded trust-region least-squares method \cite{scipy}.
+Define fixed positive residual scales $s_i$ and solve
+\begin{equation}
+\min_{\boldsymbol x_{min}\leq\boldsymbol x\leq\boldsymbol x_{max}}
+\frac12\sum_{i=1}^{6}\left(\frac{R_i(\boldsymbol x)}{s_i}\right)^2.
+\end{equation}
+The current scales are $1\,\mathrm{m/s^2}$ for translation and
+$1\,\mathrm{rad/s^2}$ for rotation. They are explicit numerical weights,
+not physical constraints. Variable scaling uses the local Jacobian.
+
+\begin{center}\begin{tabular}{lll}\toprule
+Quantity&Search bound&Basis\\\midrule
+$\alpha$&$[0.09,0.36]$ rad&Lift memory/table domain\\
+$\beta$&$[-0.349,0.349]$ rad&Sideslip table domain\\
+$\theta$&$|\theta|<\arccos(0.1)$&Existing Euler guard\\
+$\phi_0$ specified&$(-\pi,\pi)$&Euler bank representation\\
+$\delta_e$&$[-28,23]$ deg&Saved XML travel\\
+$\delta_a$&$[-20,15]$ deg&Saved XML left-aileron travel\\
+$\delta_r$&$[-16,16]$ deg&Saved XML travel\\\bottomrule
+\end{tabular}\end{center}
+A stalled-memory solution below the normal lift peak is possible within the
+hysteresis model; memory consistency is not proof of a fully developed spin.
+The source control travels are bounds for this benchmark, not validated
+post-stall control effectiveness.
+
+The script makes one solver call from the editable
+\texttt{INITIAL\_GUESS\_DEG} list. Its entries are alpha, beta, pitch,
+elevator, aileron and rudder, in degrees. This is a numerical starting guess,
+not prescribed aircraft motion. Other guesses can be tried manually.
+The solver has finite termination tolerances and a 1000-evaluation safeguard.
+A local optimizer may stop with nonzero residuals, so termination alone is
+insufficient. No multistart or reporting framework is needed for this first
+implementation.
+
+\clearpage
+\subsection{Independent acceptance checks}
+A returned attempt is labelled an equilibrium candidate only if
+\begin{align}
+\max(|R_u|,|R_v|,|R_w|)&\leq10^{-6}\ \mathrm{m/s^2},\\
+\max(|R_p|,|R_q|,|R_r|)&\leq10^{-7}\ \mathrm{rad/s^2},\\
+\max(|\dot\phi|,|\dot\theta|)&\leq10^{-10}\ \mathrm{rad/s},\\
+|\dot\psi-\Omega|&\leq10^{-10}\ \mathrm{rad/s}.
+\end{align}
+Bounds must hold, the state must descend, and
+\texttt{stall\_state(alpha, 1) == 1}. The position-down derivative used to check
+descent is
+\begin{equation}
+\dot d=-u\sin\theta+v\sin\phi\cos\theta+w\cos\phi\cos\theta>0.
+\end{equation}
+The accepted label is numerical and model-specific. No candidate is presented as a validated physical aircraft spin. Table endpoint holding and propeller
+range problems are reported, not hidden. The six unscaled residuals and trial controls are printed even when the
+candidate is rejected; those controls must not then be called a trim solution.
+
+\section{Code structure and the next verification step}
+The implementation is intentionally short:
+\begin{enumerate}
+\item \texttt{spin\_rates()} constructs the trial velocities and body rates,
+then calls the existing aircraft equations.
+\item \texttt{residuals()} returns the first six rates: the quantities that
+must be zero.
+\item \texttt{find\_spin()} converts units, sets bounds, makes one solver
+call and checks the equations at the returned point.
+\item The final block prints the errors and the six trial values in degrees.
+It flags held coefficient endpoints and unsupported propeller inputs.
+\end{enumerate}
+Set the five study inputs at the top before running. They are initially
+\texttt{None}, so the program cannot silently select a flight condition.
+\begin{verbatim}
+python 04_nonlinear_6dof/spin_trim.py
+\end{verbatim}
+For a numerical diagnostic from another Python script, the call
+\texttt{find\_spin(60,60,0,1000,0)} specifies 60 kt, 60 deg/s heading rate,
+zero throttle, 1000 m altitude and zero bank. These are arbitrary test inputs,
+not established C172 spin conditions. A rejected result is expected for some
+specifications; the algorithm must not force a root into existence.
+
+\subsection{After an equilibrium candidate is found}
+A separate time-domain test is still required. Initialize the aircraft with
+the returned state and hold the calculated controls fixed. For the first test,
+freeze density at the search altitude while integrating position and heading.
+This uses the same local model as the equilibrium calculation. Record all
+12 states and stall memory. Repeat with a smaller timestep, then perturb the
+initial state to assess stability. An unperturbed equilibrium check alone
+does not establish stability.
+
+Finally restore the normal altitude-dependent density and assess how the local
+solution evolves during descent. That is not an exact constant-state equilibrium
+check. A verification wrapper, feedback controller and recovery manoeuvre are
+not included in this initial equilibrium script.
+
+\section{Limits of the present aircraft model}
+The supplied lift table ends at $0.36$ rad. Drag and lateral-rate tables have
+different domains. Endpoint holding is mathematical continuation of the
+implemented lookup, not measured deep-stall data. The reference discusses
+post-stall roll-damping reversal without giving a numerical replacement;
+the current model retains $C_{\ell p}=-0.484$. No positive roll-damping value
+has been invented to manufacture a spin.
+
+The reference CG, retained comparison mass and inertias do not specify a
+verified loaded aircraft. Propwash/wake corrections, propeller torque,
+gyroscopic/P-factor effects and thrust-offset moments are omitted. A root of
+the equations is therefore a candidate of this benchmark. A defensible
+physical spin prediction requires suitable post-stall/rotary aerodynamic and
+loading data, followed by validation.
+
+\begin{thebibliography}{9}\raggedright
+\bibitem{nasa} NASA/CR-2004-212994. Discussion of spin phases and steady-spin equilibrium.
+\url{https://ntrs.nasa.gov/api/citations/20040110948/downloads/20040110948.pdf}.
+\bibitem{jsb} JSBSim Reference Manual. Frames of reference.
+\url{https://jsbsim-team.github.io/jsbsim-reference-manual/user/concepts/frames-of-reference/}.
+\bibitem{xml} JSBSim C172P aircraft configuration, saved locally as
+\path{04_nonlinear_6dof/reference/c172p.xml}.
+\url{https://github.com/JSBSim-Team/jsbsim/blob/master/aircraft/c172p/c172p.xml}.
+The exact XML version behind the supplied aerodynamic PDF is not established.
+\bibitem{scipy} SciPy. \texttt{scipy.optimize.least\_squares} documentation.
+\url{https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.least_squares.html}.
+\bibitem{local} C172P aerodynamic reference document:
+\path{04_nonlinear_6dof/reference/aerodynamics.pdf}; implemented force and
+moment equations: \texttt{04\_nonlinear\_6dof/solve.py}.
+\end{thebibliography}
+\end{document}

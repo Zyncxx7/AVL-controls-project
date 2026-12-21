@@ -142,3 +142,45 @@ Checks cover source-table transcription, the retained propeller table, all-axis
 CG transfer, feasible trim balance, multiple roots, unforced trim drift, stall
 entry/recovery and timestep convergence. Stall memory evolves from the aircraft
 state in the time loop; no separate imposed-alpha plotting experiment is run.
+
+
+## Steady-spin equilibrium search
+
+`spin_trim.py` has three functions and a short results block:
+
+1. `spin_rates()` constructs the trial velocities and body rates and calls the
+   existing aircraft equations.
+2. `residuals()` returns the six rates that must be zero.
+3. `find_spin()` makes one bounded solver call and checks the returned errors.
+
+The five study inputs at the top are speed, heading rate, throttle, altitude
+and bank. They initially are `None` and must be specified before running:
+
+```powershell
+python 04_nonlinear_6dof/spin_trim.py
+```
+
+The six unknowns are alpha, beta, pitch, elevator, aileron and rudder. Aileron
+is calculated, not assumed neutral. Specifying bank supplies the additional
+condition needed when all three controls are unknown. All internal angles are
+radians; the initial guess and printed results use degrees.
+
+`INITIAL_GUESS_DEG` is a numerical starting guess, not a flight condition.
+The script prints the six unscaled acceleration errors and calculated controls.
+A solver success message alone does not establish equilibrium; the acceptance
+check also requires descent, correct kinematics and consistent stall memory.
+If the candidate is rejected, its printed controls are not a trim solution.
+Try other initial guesses manually to investigate multiple roots.
+
+There is no multistart framework, JSON reporting layer or separate simulation
+wrapper. Testing a candidate in the time response and assessing perturbations
+are subsequent steps. Source control limits are enforced and endpoint-held
+coefficients are flagged. The aircraft's post-stall behaviour remains unvalidated.
+
+The full numbered equations and rate matrix are in
+[the theory PDF](../output/pdf/spin_equilibrium_theory.pdf), with its
+[LaTeX source](../output/pdf/spin_equilibrium_theory.tex).
+
+```powershell
+python tests/test_spin_trim.py
+```

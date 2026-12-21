@@ -56,8 +56,9 @@ The nonlinear model uses clean-configuration C172P aerodynamic tables and
 force/moment derivatives. Propwash and wake corrections are disabled.
 Aerodynamic moments are transferred to a fixed reference CG. Loading,
 reference-point and aerodynamic limitations are documented in the
-[model description](04_nonlinear_6dof/README.md). Spin analysis is outside the
-current scope.
+[model description](04_nonlinear_6dof/README.md). The separate steady-spin search solves a local mathematical equilibrium;
+physical spin behaviour is not validated. Its input requirements and limitations
+are documented in the stage 4 README.
 
 ## Verification
 
