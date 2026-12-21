@@ -1,0 +1,65 @@
+{
+  "inputs": {
+    "speed_kt": 83.50995366194356,
+    "heading_rate_deg_s": 2.0,
+    "throttle": 0.0,
+    "altitude_m": 3000.0,
+    "bank_deg": 8.691368935930516
+  },
+  "angles_deg": {
+    "alpha": 17.69642910421671,
+    "beta": 0.6794108623047144,
+    "pitch": 1.5075730199536521,
+    "elevator": -25.783691275872528,
+    "aileron": 0.08951798683039003,
+    "rudder": 0.4155622400913221
+  },
+  "initial_accel_m_s2": [
+    -1.4432899320127035e-15,
+    -4.440892098500626e-16,
+    -3.552713678800501e-15
+  ],
+  "initial_angular_accel_rad_s2": [
+    -2.643799576150178e-17,
+    2.6140201114799313e-15,
+    -1.1498315683332959e-17
+  ],
+  "initial_descent_m_s": 11.903978277911868,
+  "nominal_revolution_s": 180.0,
+  "numerical_equilibrium": true,
+  "validated_spin": false,
+  "varying_density_step_halving_max_position_difference_m": 0.02199040462653819,
+  "runs": [
+    {
+      "label": "Frozen density",
+      "last_saved_time_s": 180.0,
+      "stop": "completed requested duration",
+      "final_speed_kt": 83.50995366194357,
+      "alpha_range_deg": [
+        17.696429104216705,
+        17.696429104216705
+      ],
+      "final_heading_rate_deg_s": 2.0000000000000053,
+      "final_altitude_m": 857.2839099736084
+    },
+    {
+      "label": "Varying density",
+      "last_saved_time_s": 180.0,
+      "stop": "completed requested duration",
+      "final_speed_kt": 74.65204337048127,
+      "alpha_range_deg": [
+        17.65866488358094,
+        17.69709287691264
+      ],
+      "final_heading_rate_deg_s": 3.3270892903094924,
+      "final_altitude_m": 982.0428958027987
+    }
+  ],
+  "nominal_horizontal_radius_m": 1182.557525782501,
+  "initial_energy_check": {
+    "gravity_power_W": 121799.482063287,
+    "drag_dissipation_W": 121799.48206328704,
+    "relative_difference": 3.5842308149074916e-16
+  },
+  "assessment": "Numerically consistent slow stalled-branch turning descent, not a validated developed C172 spin. Lateral rate derivatives hold their alpha endpoints; post-stall rotary behaviour and loading are unvalidated."
+}

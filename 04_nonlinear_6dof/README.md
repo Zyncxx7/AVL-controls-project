@@ -184,3 +184,33 @@ The full numbered equations and rate matrix are in
 ```powershell
 python tests/test_spin_trim.py
 ```
+
+
+### Trajectory example
+
+```powershell
+python 04_nonlinear_6dof/examples/spin_trajectory.py
+```
+
+The explicit diagnostic case starts at 83.51 kt, 3000 m altitude, 8.69 deg
+bank, zero throttle and a heading rate of 2 deg/s. Its equilibrium controls
+are approximately -25.78 deg elevator, +0.090 deg aileron and +0.416 deg rudder.
+The calculated alpha is 17.70 deg and beta is 0.679 deg.
+
+The example integrates the 6DOF equations for 180 s with constant controls,
+first with local density frozen, then with the normal altitude-dependent
+atmosphere. It repeats the latter at half the timestep. The figures, sampled
+state histories and numerical summary are under `results/spin_example/`.
+The core trim script is unchanged by this separate plotting example.
+
+The frozen-density solution holds its speed and rotation rate and descends
+at 11.90 m/s around a roughly 1.18 km horizontal radius. The normal atmosphere
+changes its speed and rotation rate. The energy balance is consistent with
+zero-thrust descent, and the varying-density timestep comparison differs by
+about 0.022 m in position over 180 s.
+
+This is a slow stalled-branch turning descent, not a validated developed
+C172 spin. The trajectory alone does not establish autorotation or realistic
+spin dynamics. Post-stall roll damping and rotary aerodynamic data remain
+unvalidated; lateral rate derivatives use endpoint holding at this alpha.
+The numerical equilibrium's persistence is not a perturbation-stability test.
