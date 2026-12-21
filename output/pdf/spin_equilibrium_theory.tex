@@ -5,6 +5,7 @@
 \usepackage{amsmath,amssymb,graphicx,booktabs,array}
 \usepackage[colorlinks=true,linkcolor=blue,urlcolor=blue]{hyperref}
 \usepackage{microtype}
+\graphicspath{{spin_theory_figures/}{../../04_nonlinear_6dof/results/spin_example/}}
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{6pt}
 \allowdisplaybreaks
@@ -325,6 +326,133 @@ Finally restore the normal altitude-dependent density and assess how the local
 solution evolves during descent. That is not an exact constant-state equilibrium
 check. A verification wrapper, feedback controller and recovery manoeuvre are
 not included in this initial equilibrium script.
+
+
+\clearpage
+\section{Numerical test case and results}
+This example tests the equations and their time-domain implementation. The
+selected conditions are numerical study choices, not measured spin data.
+The five specified inputs and six calculated unknowns are distinguished below.
+\begin{center}
+\begin{tabular}{lll}\toprule
+Quantity&Value&Status\\\midrule
+Airspeed $V$&83.50995 kt&Specified\\
+Heading rate $\Omega$&2.000 deg/s&Specified\\
+Throttle $\tau$&0&Specified\\
+Initial altitude $h_0$&3000 m&Specified\\
+Bank $\phi_0$&8.69137 deg&Specified\\\midrule
+Alpha $\alpha$&17.69643 deg&Solved\\
+Beta $\beta$&0.67941 deg&Solved\\
+Pitch $\theta$&1.50757 deg&Solved\\
+Elevator $\delta_e$&$-25.78369$ deg&Solved\\
+Aileron $\delta_a$&$+0.08952$ deg&Solved\\
+Rudder $\delta_r$&$+0.41556$ deg&Solved\\\bottomrule
+\end{tabular}
+\end{center}
+The six initial guesses, in the solver's variable order and in degrees, were
+\[
+\boldsymbol x_0=(17.55,\ 0.55,\ 1.33,\ -25.47,\ 0.003,\ 0.13)^T.
+\]
+These are optimizer starting values, not prescribed flight states. Aileron
+coefficients come from the aerodynamic source; travel bounds come from the
+saved XML. The deflections in the table are calculated results.
+
+\subsection{Equilibrium residuals}
+The six unscaled residuals at the initial solution are:
+\begin{center}
+\begin{tabular}{lrl}\toprule
+Residual&Value&Units\\\midrule
+$R_u$&$-1.44\times10^{-15}$&m/s$^2$\\
+$R_v$&$-4.44\times10^{-16}$&m/s$^2$\\
+$R_w$&$-3.55\times10^{-15}$&m/s$^2$\\
+$R_p$&$-2.64\times10^{-17}$&rad/s$^2$\\
+$R_q$&$+2.61\times10^{-15}$&rad/s$^2$\\
+$R_r$&$-1.15\times10^{-17}$&rad/s$^2$\\\bottomrule
+\end{tabular}
+\end{center}
+These small values indicate numerical balance of the implemented equations,
+not matching accuracy of aircraft data. Initial descent is 11.90398 m/s.
+The horizontal turn radius is approximately 1182.56 m, and the heading changes
+by one revolution in 180 s when density is frozen.
+
+\subsection{Integration protocol}
+The calculated controls are held fixed for 180 s. Forward Euler integration
+uses $\Delta t=0.001$ s, with output every 0.1 s. The first run freezes density
+at its 3000 m value. The second uses the existing altitude-dependent atmosphere.
+The second run is repeated with $\Delta t=0.0005$ s. Neither trajectory is drawn
+from a prescribed helix: both are integrated from the 12 aircraft state rates.
+No feedback controller or perturbation is applied.
+
+\clearpage
+\subsection{Trajectory}
+\begin{figure}[htbp]\centering
+\includegraphics[width=.98\linewidth]{trajectory.png}
+\caption{Integrated trajectories from the same initial equilibrium and constant
+controls. Blue uses frozen density; orange uses the changing atmosphere.
+Axes use equal physical distance scaling. The black point is the initial state;
+coloured points mark the final states.}
+\end{figure}
+The blue run preserves the local rotating equilibrium: its speed and heading
+rate remain constant while altitude decreases. The orange run changes speed
+and turn rate as density increases. This difference is expected because the
+original equilibrium was computed at one local density, not for the entire
+descent through a varying atmosphere.
+
+The broad path is important to interpretation: one revolution takes three
+minutes and spans a diameter of roughly 2.37 km initially. This is a slow
+stalled-memory turning descent; a descending helix alone does not establish
+a developed spin or aerodynamic autorotation.
+
+\clearpage
+\subsection{Time histories and numerical checks}
+\begin{figure}[htbp]\centering
+\includegraphics[width=.82\linewidth]{time_history.png}
+\caption{Airspeed, angle of attack, heading rate and altitude. Both runs retain
+the same constant control deflections. The atmosphere is the only changed
+model setting. Small alpha variations are shown on a magnified vertical scale.}
+\end{figure}
+\begin{center}
+\begin{tabular}{lrr}\toprule
+At $t=180$ s&Frozen density&Varying density\\\midrule
+Airspeed (kt)&83.50995&74.65204\\
+Heading rate (deg/s)&2.00000&3.32709\\
+Altitude (m)&857.28&982.04\\\bottomrule
+\end{tabular}
+\end{center}
+Halving the timestep changes position in the varying-density run by at most
+0.02199 m over the recorded interval. This is a numerical convergence check,
+not physical validation. Initially the gravitational power released by descent
+and the calculated drag dissipation agree:
+\begin{equation}
+mg\dot d\simeq DV\simeq121.799\ \mathrm{kW}\qquad(T=0).
+\end{equation}
+This checks energy consistency of the initial steady state.
+
+\subsection{Physical interpretation and reproduction}
+The results support a numerically consistent slow rotating equilibrium of the
+implemented model. They do not validate a developed C172 spin. The lateral
+rate derivatives are held at their alpha endpoints, post-stall roll damping
+is not experimentally established, and the loading configuration is not
+validated. The unperturbed trajectories do not establish stability. The next
+section states these model limits separately from numerical convergence.
+
+The four focused spin tests pass: body-rate kinematics, recovery of a known
+zero-rotation equilibrium, invalid-input rejection and rejection of a
+non-equilibrium optimizer result. These are implementation tests. The
+14 existing nonlinear-model checks also remain applicable; they do not supply
+missing post-stall aerodynamic validation.
+
+The reproducible example is separate from the short equilibrium solver:
+\begin{verbatim}
+python 04_nonlinear_6dof/examples/spin_trajectory.py
+\end{verbatim}
+Outputs are in \path{04_nonlinear_6dof/results/spin_example/}:
+two state-history CSVs, the two figures and \texttt{summary.json}. The script
+performs the atmosphere comparison, timestep-halving check and initial energy
+check. The main equilibrium script remains a single-start calculation with
+named study settings.
+
+\clearpage
 
 \section{Limits of the present aircraft model}
 The supplied lift table ends at $0.36$ rad. Drag and lateral-rate tables have

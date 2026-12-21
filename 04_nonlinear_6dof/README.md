@@ -151,7 +151,9 @@ state in the time loop; no separate imposed-alpha plotting experiment is run.
 1. `spin_rates()` constructs the trial velocities and body rates and calls the
    existing aircraft equations.
 2. `residuals()` returns the six rates that must be zero.
-3. `find_spin()` makes one bounded solver call and checks the returned errors.
+3. `find_spin()` makes one bounded solver call. Named checks then test constant
+   velocity, constant body rates, constant bank/pitch, the heading rate, descent
+   and stall memory.
 
 The five study inputs at the top are speed, heading rate, throttle, altitude
 and bank. They initially are `None` and must be specified before running:
@@ -177,7 +179,7 @@ wrapper. Testing a candidate in the time response and assessing perturbations
 are subsequent steps. Source control limits are enforced and endpoint-held
 coefficients are flagged. The aircraft's post-stall behaviour remains unvalidated.
 
-The full numbered equations and rate matrix are in
+The full numbered equations, rate matrix, example test case and results are in
 [the theory PDF](../output/pdf/spin_equilibrium_theory.pdf), with its
 [LaTeX source](../output/pdf/spin_equilibrium_theory.tex).
 
